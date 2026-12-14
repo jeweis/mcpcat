@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "verified_on": "2026-10-18",
+  "verified_on": "2026-12-14",
   "versions": {
-    "service_application": { "current": "1.1.0", "compatibility_gate": false },
+    "service_application": { "current": "1.2.0", "compatibility_gate": false },
     "registry_api": { "server": "v1", "cli_supported": "v1", "rule": "exact" },
     "registry_schema": { "server": "1.0.0", "cli_supported_major": 1, "rule": "same-major" },
     "cli": {
-      "current": "1.1.0",
+      "current": "1.2.0",
       "server_minimum": "0.1.0",
-      "server_recommended": "1.1.0",
+      "server_recommended": "1.2.0",
       "request_header": "X-Mcpcat-CLI-Version"
     },
     "skill": { "rule": "independent-semver", "published_versions_immutable": true },
@@ -21,7 +21,7 @@
     "apps_html": { "new_draft": "html-assembly-5", "retained": ["html-assembly-1", "html-assembly-2", "html-assembly-3", "html-assembly-4", "html-assembly-5"] }
   },
   "scenarios": [
-    { "id": "current-baseline", "api": "v1", "schema": "1.0.0", "cli": "1.1.0", "outcome": "allow" },
+    { "id": "current-baseline", "api": "v1", "schema": "1.0.0", "cli": "1.2.0", "outcome": "allow" },
     { "id": "service-version-independent", "service": "1.1.0", "api": "v1", "schema": "1.0.0", "cli": "1.0.1", "outcome": "allow" },
     { "id": "compatible-schema-minor", "api": "v1", "schema": "1.9.0", "cli": "1.0.1", "outcome": "allow-if-required-fields-remain" },
     { "id": "api-major-mismatch", "api": "v2", "schema": "1.0.0", "cli": "1.0.1", "outcome": "reject" },

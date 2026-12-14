@@ -1,6 +1,6 @@
 {
   "name": "@jeweis/mcpcat",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Manage mcpcat servers, Skills and MCP Apps; install Skills into local agents",
   "type": "module",
   "bin": {
