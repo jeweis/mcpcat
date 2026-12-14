@@ -154,6 +154,8 @@ class StdioCompatibility:
             while chunk := await process.stderr.read(4096):
                 tail = (tail + chunk)[-16000:]
             return await process.wait(), tail.decode("utf-8", "replace")
+        except BlockingIOError as error:
+            raise StartupPreparationError("RUNTIME_RESOURCE_LIMIT") from error
         except OSError:
             raise StartupPreparationError("EXECUTABLE_MISSING") from None
         finally:

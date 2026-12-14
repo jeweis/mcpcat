@@ -34,7 +34,7 @@
 最简单的启动方式，系统会自动生成 API Key：
 
 ```bash
-docker run -d --name mcpcat -p 8000:8000 -v mcpcat_data:/app/.mcpcat --restart always jeweis/mcpcat:latest
+docker run -d --init --name mcpcat -p 8000:8000 -v mcpcat_data:/app/.mcpcat --restart always jeweis/mcpcat:latest
 ```
 
 #### 查看API Key的方式
@@ -49,7 +49,7 @@ docker logs mcpcat
 如果需要指定 API Key（推荐用于生产环境），可以通过环境变量配置：
 
 ```bash
-docker run -d \
+docker run -d --init \
   --name mcpcat \
   -p 8000:8000 \
   -e MCPCAT_DEFAULT_ADMIN_KEY=your-secure-admin-key \

@@ -58,6 +58,8 @@ class InspectorSession:
 
 
 class InspectorService:
+    _cleanup_interval = 60
+
     def __init__(self):
         self.sessions: Dict[str, InspectorSession] = {}
         self._cleanup_task = None
@@ -253,21 +255,40 @@ class InspectorService:
 
         return {}
 
-    def start_cleanup_task(self):
-        if self._cleanup_task is None:
-            self._cleanup_task = asyncio.create_task(self._cleanup_loop())
+    def start_cleanup_task(self) -> None:
+        """每次应用启动确保存在一个活动的过期清理任务。"""
+        if self._cleanup_task is None or self._cleanup_task.done():
+            self._stop_cleanup = asyncio.Event()
+            self._cleanup_task = asyncio.create_task(
+                self._cleanup_loop(self._stop_cleanup)
+            )
 
-    async def _cleanup_loop(self):
-        while True:
-            await asyncio.sleep(60)
+    async def shutdown(self) -> None:
+        """先停止过期扫描，再等待运行中的操作和订阅释放各自的连接。"""
+        with anyio.CancelScope(shield=True):
+            task, self._cleanup_task = self._cleanup_task, None
+            if task is not None and not task.done():
+                # 已从 sessions 移除的会话仍可能正在关闭，等待这一轮完成。
+                self._stop_cleanup.set()
+                await asyncio.gather(task, return_exceptions=True)
+            await asyncio.gather(
+                *(self.close_session(sid) for sid in list(self.sessions))
+            )
+
+    async def _cleanup_loop(self, stop: asyncio.Event) -> None:
+        while not stop.is_set():
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=self._cleanup_interval)
+                return
+            except asyncio.TimeoutError:
+                pass
             now = datetime.now()
-            to_delete = []
-            for sid, session in self.sessions.items():
-                # Timeout after 30 minutes of inactivity
-                if (now - session.last_used).total_seconds() > 1800:
-                    to_delete.append(sid)
-
-            for sid in to_delete:
+            for sid, session in list(self.sessions.items()):
+                if (
+                    session.lock.locked()
+                    or (now - session.last_used).total_seconds() <= 1800
+                ):
+                    continue
                 logger.info(f"Cleaning up inactive inspector session: {sid}")
                 await self.close_session(sid)
 

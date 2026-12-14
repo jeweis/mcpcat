@@ -57,3 +57,18 @@ Ping 成功只代表 ICMP 有回应，不能证明数据库端口、HTTPS 或 MC
 
 启动失败的错误信息会附带真实退出码与**脱敏后的** stderr 尾部，便于直接定位。
 “已启动后崩溃”的来源也可通过「重启」清理旧代际并重新拉起；根因未消除时仍会再次失败。
+
+## Docker 中多个服务陆续断开
+
+若诊断日志出现 `resource_limit`、`Cannot fork` 或 `pthread_create` 失败，先记录发生时间、受影响服务、启动阶段、退出码与脱敏后的 stderr。仅凭 `Connection closed` 无法判断是进程退出、资源不足还是其他断连。查询中断后先确认数据库执行结果，避免重复执行有副作用的操作。
+
+在宿主机上把容器名替换为自己的实例名，分别在调用期间与空闲后检查。
+
+```bash
+docker top mcpcat -eo pid,ppid,stat,nlwp,etime,comm
+docker exec mcpcat cat /sys/fs/cgroup/pids.current /sys/fs/cgroup/pids.max /sys/fs/cgroup/pids.events
+```
+
+第二条命令适用于 cgroup v2。关注空闲后持续累积的 Z 状态进程、线程数以及故障期间 `pids.events` 中 max 计数是否增长。达到配额时 exec 也可能失败，此时先保留宿主机上的进程快照。还要核对内存和用户进程限制。
+
+升级到包含修复的镜像时，Docker run 加 `--init`，Compose 在服务下设置 `init: true`。先核对并备份数据卷和配置，等待在途调用结束，再沿用原挂载重建容器。重建会中断连接。单纯重启原容器不会应用新参数，新启动的 MCP 也无法收割旧进程已经遗留给 PID 1 的僵尸进程。

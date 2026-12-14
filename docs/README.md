@@ -22,6 +22,7 @@
 
 - [OAuth 压缩元数据修复与验证](maintainer/oauth-compressed-metadata.md)
 - [平台运行环境与多类型验收](maintainer/platform-runtime.md)
+- [stdio 进程回收与 Docker 并发验收](maintainer/stdio-lifecycle.md)
 - [stdio 上游启动与 mcpdoc 依赖兼容](maintainer/stdio-startup-compatibility.md)
 - [网络诊断设计](maintainer/network-diagnostics-design.md)
 - [npx 冷启动失败与近期升级相关性调查](maintainer/npx-cold-start-diagnosis.md)

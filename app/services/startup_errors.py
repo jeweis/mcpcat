@@ -1,6 +1,7 @@
 """仅将固定的启动错误解释传给用户，原始 stderr 仍留在管理员日志。"""
 
 MESSAGES = {
+    "RUNTIME_RESOURCE_LIMIT": "无法创建进程或线程，请检查容器 PID 配额、用户进程限制及系统资源",
     "RUNTIME_HTTP": "上游 HTTP 返回错误状态，请查看诊断日志中的 HTTP 状态码和端点配置",
     "RUNTIME_DEPENDENCY": "上游依赖或运行时不兼容，请查看当前连接尝试的 stderr 与依赖快照",
     "RUNTIME_CACHE": "上游安装或缓存失败，可在运行管理创建新环境修订后重试连接",

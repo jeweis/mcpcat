@@ -117,15 +117,16 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        inspector_service.start_cleanup_task()
-        market_service.refresh_async()
         async with AsyncExitStack() as stack:
+            stack.callback(bootstrap.database.dispose)
+            market_service.refresh_async()
             await stack.enter_async_context(manager.create_unified_lifespan(app))
             await stack.enter_async_context(skills_runtime.lifespan())
             await stack.enter_async_context(code_runtime.lifespan())
             await stack.enter_async_context(apps_runtime.lifespan())
+            inspector_service.start_cleanup_task()
+            stack.push_async_callback(inspector_service.shutdown)
             yield
-        bootstrap.database.dispose()
 
     application = FastAPI(
         title=settings.app_name,

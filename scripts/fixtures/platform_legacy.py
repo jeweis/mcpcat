@@ -2,7 +2,17 @@
 
 import json
 import os
+import subprocess
 import sys
+import time
+
+if os.getenv("SOAK_HELPER"):
+    subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(0.25)"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 for line in sys.stdin:
     request = json.loads(line)
@@ -38,6 +48,12 @@ for line in sys.stdin:
             ]
         }
     elif method == "tools/call":
+        if log := os.getenv("SOAK_CALLS"):
+            with open(log, "a") as output:
+                print(request["params"]["arguments"]["message"], file=output)
+        if os.getenv("SOAK_EXIT"):
+            sys.exit(7)
+        time.sleep(float(os.getenv("SOAK_DELAY", "0")))
         value = {
             "message": request.get("params", {}).get("arguments", {}).get("message"),
             "pid": os.getpid(),

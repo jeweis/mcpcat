@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 CATALOG_TOOL_SEPARATOR = "__"
+CATALOG_STDIO_CONCURRENCY = 4
 
 
 def make_namespaced_name(server: str, tool_name: str) -> str:
@@ -40,6 +41,7 @@ class CatalogProvider(Provider):
         self._cache_at = 0.0
         self._cache_sig: Optional[Tuple[Any, ...]] = None
         self._cache_lock = asyncio.Lock()
+        self._stdio_slots = asyncio.Semaphore(CATALOG_STDIO_CONCURRENCY)
         self._ttl = max(5, int(getattr(config, "refresh_interval_sec", 60)))
 
     def _eligible_servers(self) -> List[Tuple[str, Dict[str, Any]]]:
@@ -153,8 +155,16 @@ class CatalogProvider(Provider):
     async def _compute_unfiltered_tools(self) -> Sequence[Tool]:
         """在受众/App 分类之前排除整个来源命名空间的实际别名冲突。"""
         servers = self._eligible_servers()
+
+        async def inspect_source(name: str, info: dict) -> Sequence[Tool]:
+            # 后台刷新限制本地进程峰值，远程来源和用户工具调用不占该名额。
+            if info.get("config", {}).get("type") == "stdio":
+                async with self._stdio_slots:
+                    return await self._list_server_tools(name, info)
+            return await self._list_server_tools(name, info)
+
         results = await asyncio.gather(
-            *(self._list_server_tools(name, info) for name, info in servers),
+            *(inspect_source(name, info) for name, info in servers),
             return_exceptions=True,
         )
 

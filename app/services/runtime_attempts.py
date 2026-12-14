@@ -12,6 +12,17 @@ from app.services.runtime_environments import RuntimeEnvironment
 from app.services.runtime_packages import package_snapshot
 
 ERRORS = [
+    (
+        "resource_limit",
+        (
+            "cannot fork",
+            "can't start new thread",
+            "pthread_create: resource temporarily unavailable",
+            "blockingioerror: [errno 11] resource temporarily unavailable",
+            "process launch failed: blockingioerror (errno=11)",
+        ),
+        "无法创建进程或线程，请检查 PID 配额和系统资源",
+    ),
     ("executable", ("可执行文件启动失败",), "上游可执行文件无法启动"),
     (
         "protocol",

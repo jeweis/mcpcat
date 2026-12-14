@@ -289,13 +289,19 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 f"认证成功: {key_config.name} ({key_config.permission.value}) -> {method} {path}"
             )
 
-            return await call_next(request)
-
         except Exception as e:
             logger.error(f"认证中间件出错: {e}")
             return JSONResponse(
                 status_code=500, content={"detail": "Authentication error"}
             )
+
+        # 认证已完成。取消流式请求时客户端可能在响应头发送前离开。
+        try:
+            return await call_next(request)
+        except RuntimeError as error:
+            if str(error) == "No response returned." and await request.is_disconnected():
+                return Response(status_code=499)
+            raise
 
 
 def get_current_user(request: Request) -> dict:

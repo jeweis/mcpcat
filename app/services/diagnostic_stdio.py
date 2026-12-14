@@ -4,8 +4,10 @@ import codecs
 import logging
 import os
 import re
+import select
 import sys
 import threading
+from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -168,13 +170,20 @@ class DiagnosticStdioTransport(StdioTransport):
         store.protect({"env": self.env})
         read_fd, write_fd = os.pipe()
         output = os.fdopen(write_fd, "w", encoding="utf-8")
+        stop = threading.Event()
         reader = threading.Thread(
             target=_drain,
-            args=(read_fd, store, self.server_name, self.attempt),
+            args=(read_fd, store, self.server_name, self.attempt, stop),
             daemon=True,
         )
         self.log_file = output
-        reader.start()
+        try:
+            reader.start()
+        except BaseException:
+            output.close()
+            self.log_file = None
+            os.close(read_fd)
+            raise
         failure = None
         try:
             async with super().connect_session(
@@ -192,13 +201,29 @@ class DiagnosticStdioTransport(StdioTransport):
         finally:
             output.close()
             self.log_file = None
-            # 先让 SDK 关闭子进程，再等待管道尾部进入日志；不阻塞事件循环。
+            # 线程额度耗尽时不能再创建工作线程等待 join。
             with anyio.move_on_after(1, shield=True):
-                await anyio.to_thread.run_sync(reader.join, abandon_on_cancel=True)
+                while reader.is_alive():
+                    await anyio.sleep(0.01)
+            stop.set()
         if failure is not None:
             if self.attempt:
                 self.attempt.failed(failure)
             raise failure
+
+
+def _chunks(fd: int, stop: threading.Event | None) -> Iterator[bytes]:
+    """后代意外持有写端时，Linux 读取线程仍可在清理期限后退出。"""
+    poll = select.poll() if hasattr(select, "poll") and stop else None
+    if poll:
+        poll.register(fd, select.POLLIN)
+    while not stop or not stop.is_set():
+        if poll and not poll.poll(100):
+            continue
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            return
+        yield chunk
 
 
 def _drain(
@@ -206,13 +231,14 @@ def _drain(
     store: DiagnosticLogs,
     server_name: str,
     attempt: RuntimeAttempt | None = None,
+    stop: threading.Event | None = None,
 ) -> None:
     """分块读取，不因无换行或大量 stderr 占满内存/子进程管道。"""
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
     pending = ""
     dropping = False
     try:
-        while chunk := os.read(read_fd, 4096):
+        for chunk in _chunks(read_fd, stop):
             pending += decoder.decode(chunk)
             while "\n" in pending:
                 line, pending = pending.split("\n", 1)
