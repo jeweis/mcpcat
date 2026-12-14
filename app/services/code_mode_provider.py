@@ -86,6 +86,10 @@ class CodeModeProvider(CatalogProvider):
             return False
         return meta.get(GATEWAY_COMPONENT_META) not in {"code-mode", "catalog", "apps"}
 
+    async def unfiltered_tools(self, force: bool = False) -> Sequence[Tool]:
+        """CodeMode 必须重新检查上游当前授权，不能继承普通目录的 TTL 快照。"""
+        return await self._compute_unfiltered_tools()
+
     async def _list_tools(self) -> Sequence[Tool]:
         """取当前原始工具，不经过 Catalog Search 的 synthetic 工具。"""
         self._config = self._catalog_loader()
